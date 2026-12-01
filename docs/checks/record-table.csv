@@ -1,0 +1,9 @@
+﻿record_id,candidate_id,status,age_days,eligible_for_penalty,counts_as_deferral,coefficient,record_points
+rec-01,cand-01,deferred,12.0000,True,True,1.0,-15.0
+rec-02,cand-02,open,1.0000,True,False,1.0,-15.0
+rec-03,cand-03,deferred,46.0000,False,True,,
+rec-04,cand-03,deferred,5.0000,True,True,1.0,-15.0
+rec-05,cand-04,adopted,3.0000,False,False,,
+rec-06,cand-05,open,45.0000,False,False,,
+rec-07,cand-07,deferred,10.0000,True,True,1.0,-15.0
+rec-08,cand-07,expired,2.0000,True,False,1.0,-15.0

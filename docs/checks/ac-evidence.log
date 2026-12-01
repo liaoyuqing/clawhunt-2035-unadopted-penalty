@@ -1,0 +1,27 @@
+AC1|penalty_points_12_days|-15.0|-15.0|docs/checks/penalty-table.csv
+AC1|penalty_reason_12_days|12 天前已推荐，未处理|12 天前已推荐，未处理|docs/checks/penalty-table.csv
+AC1|penalty_points_just_recommended|-15.0|-15.0|docs/checks/boundary-table.csv
+AC1|penalty_points_exactly_30_days|0.0|0.0|docs/checks/boundary-table.csv
+AC1|penalty_points_outside_45_days|0.0|0.0|docs/checks/boundary-table.csv
+AC1|penalty_points_adopted|0.0|0.0|docs/checks/record-table.csv
+AC1|penalty_points_two_records_in_window|-15.0|-15.0|docs/checks/record-table.csv
+AC1|final_score_cand_02|75.0|75.0|docs/checks/penalty-table.csv
+AC1|effective_penalty_points|15.0|15.0|docs/checks/weight-version-table.csv
+AC2|deferral_count_cand_03|2|2|docs/checks/penalty-table.csv
+AC2|cand_03_excluded_from_top_n|True|True|docs/checks/penalty-table.csv
+AC2|excluded_candidate_count|1|1|docs/checks/scenario-before-edit.json
+AC2|cand_03_in_top_3|False|False|docs/checks/scenario-before-edit.json
+AC2|single_deferral_excluded|False|False|docs/checks/record-table.csv
+AC3|penalty_points_after_edit|0.0|0.0|docs/checks/scenario-after-edit.json
+AC3|deferral_count_after_edit|0|0|docs/checks/scenario-after-edit.json
+AC3|excluded_after_edit|0|0|docs/checks/scenario-after-edit.json
+AC3|top1_after_edit|cand-02|cand-02|docs/checks/scenario-after-edit.json
+AC3|top1_final_score_after_edit|90.0|90.0|docs/checks/scenario-after-edit.json
+IDEM|payload_identical_across_3_runs|1|1|docs/checks/scenario-before-edit.json
+IDEM|penalty_entry_count|4|4|docs/checks/penalty-table.csv
+IDEM|penalty_entry_points_sum|-60.0|-60.0|docs/checks/penalty-table.csv
+RANK|top_ids|cand-04,cand-05,cand-02|cand-04,cand-05,cand-02|docs/checks/scenario-before-edit.json
+RANK|hard_filtered_ids|cand-06|cand-06|docs/checks/scenario-before-edit.json
+WEIGHTS|effective_version_id|wv-2026-11|wv-2026-11|docs/checks/weight-version-table.csv
+WEIGHTS|penalty_with_20_point_version|-20.0|-20.0|docs/checks/weight-version-table.csv
+WEIGHTS|final_score_with_20_point_version|66.0|66.0|docs/checks/weight-version-table.csv

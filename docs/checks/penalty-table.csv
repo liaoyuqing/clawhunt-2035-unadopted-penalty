@@ -1,0 +1,7 @@
+﻿candidate_id,base_score,applied_record_id,reason,matched_records,coefficient,deducted_points,final_score,deferral_count,excluded_from_top_n
+cand-01,86.0,rec-01,12 天前已推荐，未处理,rec-01,1.0,-15.0,71.0,1,False
+cand-02,90.0,rec-02,1 天前已推荐，未处理,rec-02,1.0,-15.0,75.0,0,False
+cand-03,84.0,rec-04,5 天前已推荐，未处理,rec-04,1.0,-15.0,69.0,2,True
+cand-04,80.0,,,,,0.0,80.0,0,False
+cand-05,78.0,,,,,0.0,78.0,0,False
+cand-07,88.0,rec-08,2 天前已推荐，未处理,"rec-07,rec-08",1.0,-15.0,73.0,1,False

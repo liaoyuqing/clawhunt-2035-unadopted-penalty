@@ -1,0 +1,5 @@
+﻿version_id,version_no,status,effective_from,effective_to,covers_now,selected
+wv-2026-08,5,published,2026-10-01T00:00:00+00:00,,True,False
+wv-2026-10,6,published,2026-09-01T00:00:00+00:00,2026-11-01T00:00:00+00:00,False,False
+wv-2026-11,7,published,2026-11-01T00:00:00+00:00,,True,True
+wv-2026-12,8,draft,2026-12-01T00:00:00+00:00,,False,False

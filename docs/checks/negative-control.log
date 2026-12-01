@@ -1,0 +1,5 @@
+CAUGHT AC1_penalty_disabled: AC1 期望 -15.0，实际 -0.0
+CAUGHT AC2_deferral_limit_ignored: AC2 期望候选被排除出前 N 名
+CAUGHT AC3_edit_not_applied: AC3 编辑后应解除惩罚，实际 -15.0
+CAUGHT AC1_penalty_per_record_double_count: 按记录条数累加得到 -30.0，与单次扣分 -15.0 不一致
+NEGATIVE CONTROL caught=4/4
