@@ -2,16 +2,42 @@
 
 模型全部为不可变数据类（frozen + slots），惩罚计算只读取这些输入，
 因此重复计算的结果恒等，天然幂等。
+
+分值（base_score / penalty_points）在内部一律是量化到 0.1 的 Decimal，
+float 只允许出现在外部入边界（转成字符串再进 Decimal）和序列化出边界。
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 
 UTC = timezone.utc
+
+#: 分值统一量化到 0.1；内核一律用 Decimal，float 只在入边界/序列化边界出现
+POINTS_QUANTUM = Decimal("0.1")
+
+
+def to_points(value, field_name: str = "score") -> Decimal:
+    """把外部数值收敛成量化到 0.1 的 Decimal，拒绝 NaN/Infinity 与布尔值。"""
+    if isinstance(value, bool):
+        raise TypeError(f"{field_name} 不接受布尔值")
+    if isinstance(value, Decimal):
+        number = value
+    elif isinstance(value, int):
+        number = Decimal(value)
+    elif isinstance(value, float):
+        # float 先转字符串再进 Decimal，避免二进制尾数被带进内核
+        number = Decimal(str(value))
+    elif isinstance(value, str):
+        number = Decimal(value)
+    else:
+        raise TypeError(f"{field_name} 必须是数值，收到 {type(value).__name__}")
+    if not number.is_finite():
+        raise ValueError(f"{field_name} 必须是有限数值")
+    return number.quantize(POINTS_QUANTUM, rounding=ROUND_HALF_UP)
 
 
 def ensure_utc(value: datetime, field_name: str = "datetime") -> datetime:
@@ -59,20 +85,21 @@ class Requirement:
 
 @dataclass(frozen=True, slots=True)
 class Candidate:
-    """候选企业；base_score 是匹配分，本单不重算。"""
+    """候选企业；base_score 是匹配分（Decimal），本单不重算。"""
 
     id: str
     name: str
-    base_score: float
+    base_score: Decimal
     is_rejected: bool = False
 
     def __post_init__(self) -> None:
         if not self.id:
             raise ValueError("Candidate.id 不能为空")
-        score = float(self.base_score)
-        if not math.isfinite(score):
-            raise ValueError("Candidate.base_score 必须是有限数值")
-        object.__setattr__(self, "base_score", score)
+        object.__setattr__(
+            self,
+            "base_score",
+            to_points(self.base_score, "Candidate.base_score"),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,14 +129,14 @@ class RecommendationRecord:
 class PenaltyParams:
     """惩罚参数；生产环境由生效的权重版本给出，代码里不写死。"""
 
-    penalty_points: float = 15.0
+    penalty_points: Decimal = Decimal("15.0")
     window_days: int = 30
     deferral_limit: int = 2
     top_n: int = 5
 
     def __post_init__(self) -> None:
-        points = float(self.penalty_points)
-        if not math.isfinite(points) or points <= 0:
+        points = to_points(self.penalty_points, "PenaltyParams.penalty_points")
+        if points <= 0:
             raise ValueError("PenaltyParams.penalty_points 必须是正数")
         if int(self.window_days) < 1:
             raise ValueError("PenaltyParams.window_days 必须 >= 1")
@@ -123,8 +150,9 @@ class PenaltyParams:
         object.__setattr__(self, "top_n", int(self.top_n))
 
     def as_dict(self) -> dict:
+        """序列化边界：分值转回可读的 float，内部计算不经过 float。"""
         return {
-            "penalty_points": self.penalty_points,
+            "penalty_points": float(self.penalty_points),
             "window_days": self.window_days,
             "deferral_limit": self.deferral_limit,
             "top_n": self.top_n,

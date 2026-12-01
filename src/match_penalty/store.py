@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, select
+from sqlalchemy import Boolean, DateTime, Integer, Numeric, String, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from .models import (
@@ -50,7 +50,8 @@ class CandidateRow(Base):
     site_id: Mapped[str] = mapped_column(String(64), index=True)
     requirement_id: Mapped[str] = mapped_column(String(64), index=True)
     name: Mapped[str] = mapped_column(String(200))
-    base_score: Mapped[float] = mapped_column(Float)
+    # 分值以十进制存（量化到 0.1）；读出来仍由 models.to_points 收敛成 Decimal
+    base_score: Mapped[float] = mapped_column(Numeric(10, 1))
     is_rejected: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -82,7 +83,7 @@ class WeightVersionRow(Base):
     status: Mapped[str] = mapped_column(String(16))
     effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    penalty_points: Mapped[float] = mapped_column(Float)
+    penalty_points: Mapped[float] = mapped_column(Numeric(6, 1))
     window_days: Mapped[int] = mapped_column(Integer)
     deferral_limit: Mapped[int] = mapped_column(Integer)
     top_n: Mapped[int] = mapped_column(Integer)

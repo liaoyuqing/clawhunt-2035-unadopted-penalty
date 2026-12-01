@@ -4,6 +4,8 @@
 
 判定逻辑全部是不依赖 Web 框架的纯函数（不可变数据类入参 → 结果对象），FastAPI 层只做参数解析与装配；服务不写库、不改推荐记录，重复计算同一输入时输出逐字节一致。仓库内所有企业、需求与记录均为虚构测试数据，不含客户名称、个人信息或任何密钥。
 
+分值计算全程使用 `decimal.Decimal`（统一量化到 0.1），时间窗判定使用整数微秒比较；浮点只出现在外部入边界（转字符串后进 `Decimal`）和 JSON 序列化出边界，因此批量累加与同分排序不会出现二进制误差（`tests/test_precision.py`）。
+
 ## 规则（判据）
 
 1. **推荐窗口**：`window_days`（示例权重版本为 30）。命中条件是「窗口内已推荐 + 状态未处理」；未处理指 `open`（已推荐无响应）/ `deferred`（稍后）/ `expired`（已过期），即「既未采纳也未标记不合适」。
@@ -15,6 +17,7 @@
 7. **需求编辑解除**：以 `Requirement.content_updated_at` 为水位，编辑时间之前的推荐记录不再参与任何限制（扣分与稍后累计同时清零）；编辑之后的新记录重新计数。
 8. **幂等**：打分只读输入、不写回状态；同一输入连续计算 3 次，`payload` 的 JSON 逐字节一致，扣分不会叠加（`tests/test_idempotency.py`）。
 9. **硬过滤边界**：标记「不合适」的候选由既有硬过滤处理，不在本单范围；本服务把它们列进 `filtered`（`reason=REJECTED_HARD_FILTER`）且不参与打分。
+10. **十进制精度**：`base_score`、`penalty_points`、`final_score` 在内部一律是量化到 0.1 的 `Decimal`，禁止 float 参与加减与比较；窗口判定用「整数微秒 < `window_days` × 86400 × 10^6」比较，30 天整与 29.999988 天的结论由整数边界决定，不依赖浮点舍入。
 
 ## 目录结构
 
@@ -26,7 +29,7 @@ src/match_penalty/
   scoring.py     # 合成最终分、排序、前 N 名截取、match.penalties
   store.py       # SQLAlchemy 2 参考持久层（读取推荐记录与权重版本）
   api.py         # FastAPI：打分与惩罚规则查询
-tests/           # 68 个用例，含 AC1/AC2/AC3、边界、幂等、权重版本、HTTP、持久层
+tests/           # 74 个用例，含 AC1/AC2/AC3、边界、幂等、权重版本、HTTP、持久层、十进制精度
 scripts/
   scenario.py            # 证据脚本与反向对照共用的固定场景（固定时钟）
   generate_evidence.py   # 生成数值表与逐条 AC 机读证据
@@ -46,8 +49,8 @@ python -m pip install -r requirements.txt
 ## 复跑（命令与预期输出）
 
 ```powershell
-python -m pytest -q                     # 期望：68 passed
-python scripts/generate_evidence.py     # 期望：EVIDENCE rows=27 failures=0
+python -m pytest -q                     # 期望：74 passed
+python scripts/generate_evidence.py     # 期望：EVIDENCE rows=30 failures=0
 python scripts/negative_control.py      # 期望：NEGATIVE CONTROL caught=4/4
 python scripts/run_all_checks.py        # 依次执行上面三条，写日志与退出码，期望：ALL CHECKS PASSED
 ```
@@ -84,7 +87,8 @@ python scripts/run_all_checks.py        # 依次执行上面三条，写日志�
 - `docs/checks/record-table.csv`：8 条推荐记录逐条列出 —— 天数、是否可参与扣分（`eligible_for_penalty`）、是否计入稍后累计、系数与单条扣分。
 - `docs/checks/boundary-table.csv`：时间窗边界 0 / 1 / 12 / 29 / 29.999988（30 天差 1 秒）/ 30 / 31 / 45 天对应的系数与扣分。
 - `docs/checks/weight-version-table.csv`：4 个权重版本的生效区间、`covers_now` 与是否被选中；只有 `published` 且在区间内的版本可用，`effective_to` 为开区间。
-- `docs/checks/ac-evidence.log`：27 行机读结论，每行 `AC编号|状态项|期望值|实测值|证据文件`，逐行对比期望与实测。
+- `docs/checks/precision-table.csv`：十进制精确性对照 —— 100 次扣 15.0 的累加、101 次 0.7 加 0.3 的 float 对照与 Decimal 结果、0.1 累加 1000 次的漂移计数。
+- `docs/checks/ac-evidence.log`：30 行机读结论，每行 `AC编号|状态项|期望值|实测值|证据文件`，逐行对比期望与实测。
 
 `penalty-table.csv` 的实测数字（`top_n=6` 时全量）：cand-01 86→71、cand-02 90→75、cand-03 84→69（被排除）、cand-04 80→80（已采纳）、cand-05 78→78（45 天前，窗口外）、cand-07 88→73（窗口内两次推荐只扣一次）。
 
@@ -116,7 +120,7 @@ python -m uvicorn match_penalty.api:app --port 8000
 
 ## 与平台其他工单的对接点
 
-- **数据来源**：需求、候选、推荐记录、权重版本四张表由平台既有模块维护；`store.py` 给出 SQLAlchemy 2 参考映射（`match_requirement` / `match_candidate` / `match_recommendation` / `match_weight_version`），接入时替换为工程共享 `Base`，迁移沿用平台既有 Alembic 管理 —— 本单不新增表、不写迁移。
+- **数据来源**：需求、候选、推荐记录、权重版本四张表由平台既有模块维护；分值列用 `Numeric(10,1)` / `Numeric(6,1)` 声明，读回后仍由 `models.to_points` 收敛成 `Decimal`；`store.py` 给出 SQLAlchemy 2 参考映射（`match_requirement` / `match_candidate` / `match_recommendation` / `match_weight_version`），接入时替换为工程共享 `Base`，迁移沿用平台既有 Alembic 管理 —— 本单不新增表、不写迁移。
 - **推荐记录是只追加事件日志**：写入由既有推荐流程负责，本服务只读；因此重算不会改变历史，也不会把「推荐」重复记一次。
 - **权重版本**：`status=published` 且 `effective_from <= now < effective_to` 的版本才参与解析，同刻生效取生效时间最晚的一版；本服务不缓存、不写版本。
 - **「不合适」硬过滤**：沿用既有实现，本服务只在排序前剔除并在 `filtered` 中回报。
@@ -129,7 +133,7 @@ python -m uvicorn match_penalty.api:app --port 8000
 - 时间统一按 UTC 处理；接入侧写入 naive 时间会直接报错，需要在写入侧归一。
 - 持久层测试使用 SQLite 内存库验证 SQLAlchemy 映射与读路径，未在 PostgreSQL 16 实例上执行；SQL 只用标准类型与简单 `select`，接入 PostgreSQL 预期无需改写，但该环境未实测（如实声明）。
 
-## 测试清单（68 个用例）
+## 测试清单（74 个用例）
 
 | 测试文件 | 用例数 | 覆盖内容 |
 | --- | --- | --- |
@@ -143,3 +147,4 @@ python -m uvicorn match_penalty.api:app --port 8000
 | `tests/test_idempotency.py` | 5 | 三次重算一致、扣分不叠加、输入不被修改 |
 | `tests/test_api.py` | 7 | HTTP 走通 AC1/AC2/AC3、无生效版本 404、naive 时间 422 |
 | `tests/test_store.py` | 3 | 读写回环保持时区、库内打分等于内存打分、软删除忽略 |
+| `tests/test_precision.py` | 6 | Decimal 量化、86.0-15.0 精确、100 次扣分累加、float 漂移对照、同分排序稳定、微秒窗口边界 |

@@ -1,36 +1,42 @@
-"""把惩罚评估与基础分合成最终排序结果（前 N 名、排除集合、扣分原因）。"""
+"""把惩罚评估与基础分合成最终排序结果（前 N 名、排除集合、扣分原因）。
+
+分值与扣分全部用 Decimal（量化到 0.1）计算，只有 payload() 这个序列化边界
+才转成 float，因此同分排序不会因为二进制误差而抖动。
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Sequence
 
-from .models import Candidate, RecommendationRecord, Requirement, WeightVersion
+from .models import Candidate, RecommendationRecord, Requirement, WeightVersion, to_points
 from .penalties import EXCLUSION_CODE, assess_candidate
 
 
 @dataclass(frozen=True, slots=True)
 class ScoredCandidate:
-    """单个候选的最终分数与扣分明细。"""
+    """单个候选的最终分数与扣分明细（Decimal 内核）。"""
 
     candidate_id: str
     candidate_name: str
-    base_score: float
-    penalty_points: float
-    final_score: float
+    base_score: Decimal
+    penalty_points: Decimal
+    final_score: Decimal
     penalties: tuple[dict, ...]
     deferral_count: int
     excluded: bool
     exclusion: dict | None
 
     def payload(self) -> dict:
+        """序列化边界：Decimal -> float，避免 JSON 里出现不可读的字符串数字。"""
         return {
             "candidate_id": self.candidate_id,
             "candidate_name": self.candidate_name,
-            "base_score": round(self.base_score, 6),
-            "penalty_points": round(self.penalty_points, 6),
-            "final_score": round(self.final_score, 6),
+            "base_score": float(self.base_score),
+            "penalty_points": float(self.penalty_points),
+            "final_score": float(self.final_score),
             "penalties": list(self.penalties),
             "deferral_count": self.deferral_count,
             "excluded_from_top_n": self.excluded,
@@ -68,8 +74,8 @@ class MatchResult:
         }
 
 
-def _sort_key(item: ScoredCandidate) -> tuple[float, str]:
-    # 分数降序，同分按 candidate_id 升序，保证重算顺序稳定
+def _sort_key(item: ScoredCandidate) -> tuple[Decimal, str]:
+    # 分数降序，同分按 candidate_id 升序；Decimal 比较不会出现 71.0 与 70.99999999999999 抖动
     return (-item.final_score, item.candidate_id)
 
 
@@ -101,7 +107,7 @@ def evaluate_match(
             )
             continue
         assessment = assess_candidate(requirement, candidate.id, records, params, now)
-        final_score = candidate.base_score + assessment.points
+        final_score = to_points(candidate.base_score + assessment.points, "final_score")
         exclusion = None
         if assessment.excluded_from_top_n:
             exclusion = {
@@ -116,7 +122,7 @@ def evaluate_match(
                 candidate_name=candidate.name,
                 base_score=candidate.base_score,
                 penalty_points=assessment.points,
-                final_score=round(final_score, 6),
+                final_score=final_score,
                 penalties=tuple(assessment.penalty_entries(weight_version.id)),
                 deferral_count=assessment.deferral_count,
                 excluded=assessment.excluded_from_top_n,

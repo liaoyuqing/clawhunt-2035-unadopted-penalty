@@ -25,3 +25,6 @@ RANK|hard_filtered_ids|cand-06|cand-06|docs/checks/scenario-before-edit.json
 WEIGHTS|effective_version_id|wv-2026-11|wv-2026-11|docs/checks/weight-version-table.csv
 WEIGHTS|penalty_with_20_point_version|-20.0|-20.0|docs/checks/weight-version-table.csv
 WEIGHTS|final_score_with_20_point_version|66.0|66.0|docs/checks/weight-version-table.csv
+PRECISION|sum_100_penalties_exact|-1500.0|-1500.0|docs/checks/precision-table.csv
+PRECISION|decimal_accumulation_drift_count|0|0|docs/checks/precision-table.csv
+PRECISION|float_control_drift_observed|70.99999999999999|70.99999999999999|docs/checks/precision-table.csv

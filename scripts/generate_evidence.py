@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import json
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -197,7 +198,7 @@ def main() -> int:
                 f"{age:.6f}",
                 str(is_within_window(age, SELECTED.params.window_days)),
                 f"{window_coefficient(age, SELECTED.params.window_days):.1f}",
-                f"{(-window_points(age, SELECTED.params)) + 0.0:.1f}",
+                f"{-window_points(age, SELECTED.params):.1f}",
             ]
         )
     boundary_table = write_csv(
@@ -390,6 +391,39 @@ def main() -> int:
         "66.0",
         f"{strict_result.top[0].final_score:.1f}",
         version_table,
+    )
+
+    # 9. 十进制精确性：Decimal 内核不漂移，float 对照对照组会漂移
+    hundred_penalties = sum(
+        (-window_points(12, SELECTED.params) for _ in range(100)), Decimal("0")
+    )
+    float_control = 0.7 * 101 + 0.3
+    decimal_control = (
+        sum((Decimal("0.7") for _ in range(101)), Decimal("0")) + Decimal("0.3")
+    )
+    drift_count = 0
+    running = Decimal("0.0")
+    for step in range(1, 1001):
+        running += Decimal("0.1")
+        if running != Decimal("0.1") * step:
+            drift_count += 1
+    precision_table = write_csv(
+        "precision-table.csv",
+        ["case", "float_result", "decimal_result"],
+        [
+            ["100 次扣 15.0 累加", "-1500.0", f"{hundred_penalties:.1f}"],
+            ["101 次 0.7 加 0.3", repr(float_control), f"{decimal_control:.1f}"],
+            ["0.1 累加 1000 次的漂移计数", "n/a", str(drift_count)],
+        ],
+    )
+    check("PRECISION", "sum_100_penalties_exact", "-1500.0", f"{hundred_penalties:.1f}", precision_table)
+    check("PRECISION", "decimal_accumulation_drift_count", "0", str(drift_count), precision_table)
+    check(
+        "PRECISION",
+        "float_control_drift_observed",
+        "70.99999999999999",
+        repr(float_control),
+        precision_table,
     )
 
     evidence_path = CHECKS / "ac-evidence.log"

@@ -25,4 +25,7 @@ PASS RANK hard_filtered_ids: expected=cand-06 actual=cand-06
 PASS WEIGHTS effective_version_id: expected=wv-2026-11 actual=wv-2026-11
 PASS WEIGHTS penalty_with_20_point_version: expected=-20.0 actual=-20.0
 PASS WEIGHTS final_score_with_20_point_version: expected=66.0 actual=66.0
-EVIDENCE rows=27 failures=0 -> docs/checks/ac-evidence.log
+PASS PRECISION sum_100_penalties_exact: expected=-1500.0 actual=-1500.0
+PASS PRECISION decimal_accumulation_drift_count: expected=0 actual=0
+PASS PRECISION float_control_drift_observed: expected=70.99999999999999 actual=70.99999999999999
+EVIDENCE rows=30 failures=0 -> docs/checks/ac-evidence.log
